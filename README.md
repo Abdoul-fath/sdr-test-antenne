@@ -1,58 +1,36 @@
-# 5 - Signaux satellites NOAA et Meteor (émission + réception SatDump)
+# 1 - test_antenne : test de l'antenne avant SatDump
 
 ## Objectif
-Rejouer des enregistrements de satellites météo avec la USRP B210 (émission), puis les **recevoir et décoder avec SatDump** pour valider toute la chaîne de la station sol, sans attendre un vrai passage.
+Vérifier que l'antenne et la USRP B210 reçoivent correctement **avant** de lancer la réception satellite avec **SatDump** (NOAA / Meteor, bande 137 MHz).
 
-## Fichiers
-| Fichier | Signal | Source |
-|---|---|---|
-| `trans1.grc` | **NOAA** (APT, FM) | fichier audio `.wav` |
-| `trans.grc` | **Meteor** (LRPT) | enregistrement IQ `.cf32` |
+## Fichier
+- `test_antenne.grc`
 
-## Récupérer le signal NOAA
-Enregistrement `11-13-00_137874kHz.wav` (NOAA, 137.874 MHz) :
-https://www.dropbox.com/scl/fi/zi5d8bev7xlkscrrxcaus/11-13-00_137874kHz.wav?rlkey=rn1vqgdg5l995dlkk61yj4qb0&e=1&dl=0
-
-Le placer par exemple dans `C:\Users\<nom>\Downloads\satellite\`, puis indiquer ce fichier dans le bloc **WAV File Source** de `trans1.grc`.
-
-## Chaîne `trans1.grc` (NOAA)
+## Principe
 ```
-WAV File Source ► Rational Resampler (×100) ► ×1 ► Modulateur FM (sensibilité 0.0969)
-   ├► USRP Sink
-   └► Spectre (QT GUI Frequency Sink)
+USRP B210 (source) ──► Spectre (QT GUI Frequency Sink)
+                  └──► Cascade (QT GUI Waterfall Sink)
 ```
+
+## Paramètres principaux
 | Paramètre | Valeur |
 |---|---|
-| Fréquence d'échantillonnage | 1 102 500 Hz |
-| Fréquence d'émission | 2.462 GHz |
-| Gain TX | 10 |
-| Horloge maître B210 | 44.1 MHz |
+| Matériel | USRP B210 (`type=b200`), antenne `RX2` |
+| Fréquence centrale | curseur de 70 MHz à 200 MHz (défaut 100 MHz) |
+| Gain RX | curseur de 0 à 76 dB (défaut 40 dB) |
+| Fréquence d'échantillonnage | 2 MS/s |
+| Affichage | spectre (moyenné) + waterfall |
 
-> Le rééchantillonneur multiplie par 100 : le `.wav` doit donc être à **11 025 Hz** pour obtenir 1 102 500 Hz. S'il a un autre taux, adapter `interp`.
+## Utilisation
+1. Brancher l'antenne sur le port **RX2** de la B210.
+2. Ouvrir `test_antenne.grc` dans GNU Radio Companion et lancer (▶).
+3. Régler la fréquence avec le curseur, par exemple **137.9 MHz** (NOAA / Meteor).
+4. Ajuster le gain RX jusqu'à voir clairement le bruit de fond sans saturation.
+5. Contrôles possibles :
+   - Une station FM (88-108 MHz) doit apparaître comme un pic net : l'antenne fonctionne.
+   - Au passage d'un satellite, une trace doit apparaître dans le waterfall autour de 137 MHz.
+6. Si tout est bon, passer à SatDump.
 
-## Chaîne `trans.grc` (Meteor)
-```
-File Source (.cf32) ► ×0.2 ├► USRP Sink
-                           └► Spectre
-```
-| Paramètre | Valeur |
-|---|---|
-| Fréquence d'échantillonnage | 222 222 Hz (celle de l'enregistrement) |
-| Fréquence d'émission | 2.462 GHz |
-| Gain TX | 30 |
-
-Indiquer le chemin du fichier `meteor.cf32` dans le bloc File Source.
-
-## Réception avec SatDump
-1. Émission : lancer `trans1.grc` (ou `trans.grc`).
-2. Sur la machine réceptrice, ouvrir **SatDump** → *Live processing* → source **USRP**.
-3. Régler la **fréquence sur 2.462 GHz** et le **samplerate** adapté au signal.
-4. Choisir le pipeline :
-   - NOAA → **NOAA APT**
-   - Meteor → **Meteor LRPT** (M2-x)
-5. Ajuster le gain RX jusqu'à obtenir une bonne qualité, puis lancer le décodage.
-6. L'image reçue doit apparaître. Contrôler d'abord l'antenne avec le projet 1 (`test_antenne`).
-
-## Remarques
-- Émettre avec une **puissance minimale**, antennes proches ou atténuateur (bande 2.4 GHz partagée avec le Wi-Fi).
-- Adapter les chemins Windows des fichiers à votre machine.
+## Prérequis
+- GNU Radio 3.10 avec les drivers UHD
+- USRP B210 connectée en USB 3
